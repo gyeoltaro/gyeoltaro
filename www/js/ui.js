@@ -111,7 +111,7 @@
   UI.closeTop = function () {
     if (!modals.length) return false;
     var top = modals[modals.length - 1];
-    if (!top.sticky) top.close();
+    if (!top.sticky) top.ask();
     return true;
   };
   UI.closeAll = function () {
@@ -119,7 +119,8 @@
   };
   UI.isTop = function (root) { return modals.length > 0 && modals[modals.length - 1].root === root; };
   /* opts: { title, html, wide, actions:[{label, kind, left, onClick(root, close) → false면 닫지 않음}], onMount(root, close), onClose, dismissable,
-             sticky: 잠금 화면처럼 사용자가 닫을 수 없는 창, cls: 바깥 틀에 붙일 클래스 } */
+             sticky: 잠금 화면처럼 사용자가 닫을 수 없는 창, cls: 바깥 틀에 붙일 클래스,
+             guard: false면 입력 중이어도 닫기 확인을 하지 않음 } */
   UI.modal = function (opts) {
     var back = document.createElement('div');
     back.className = 'modal-back' + (opts.cls ? ' ' + opts.cls : '');
@@ -145,11 +146,25 @@
         if (!modals.length) document.body.classList.remove('modal-open');
         if (opts.onClose) opts.onClose();
         if (window.App) App.syncBack();
+      },
+      // 사용자가 X·뒤로가기·Esc로 닫을 때: 입력한 내용이 있으면 한 번 더 물어봅니다
+      ask: function () {
+        if (closed || asking) return;
+        if (!dirty || opts.guard === false) { entry.close(); return; }
+        asking = true;
+        UI.confirm({ title: '작성 중인 내용이 있어요', message: '닫으면 지금까지 쓴 내용이 사라져요.\n그래도 닫을까요?', cancel: '계속 쓰기', ok: '닫기', danger: true })
+          .then(function (ok) { asking = false; if (ok) entry.close(); });
       }
     };
+    // 한 글자라도 입력하거나 고르면 '작성 중'으로 봅니다 (검색 칸은 제외)
+    var dirty = false, asking = false;
+    function markDirty(e) { if (e.target && e.target.type !== 'search') dirty = true; }
+    root.addEventListener('input', markDirty);
+    root.addEventListener('change', markDirty);
     back.addEventListener('click', function (e) {
-      if (e.target === back) { if (opts.dismissable !== false && !opts.sticky) entry.close(); return; }
-      if (e.target.closest('[data-x]')) { entry.close(); return; }
+      // 작성 중인 창은 바깥을 눌러도 닫히지 않습니다
+      if (e.target === back) { if (opts.dismissable !== false && !opts.sticky && (!dirty || opts.guard === false)) entry.close(); return; }
+      if (e.target.closest('[data-x]')) { entry.ask(); return; }
       var b = e.target.closest('[data-mact]');
       if (b) {
         var a = opts.actions[+b.getAttribute('data-mact')];
