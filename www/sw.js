@@ -6,7 +6,8 @@ self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim(
 self.addEventListener('fetch', function (e) {
   var req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
-  e.respondWith(fetch(req).then(function (res) {
+  // 브라우저 임시 저장(최대 10분)을 건너뛰고 서버에 새 파일이 있는지 매번 확인해요. 고친 내용이 바로 보이게 하려는 거예요.
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then(function (res) {
     if (res.ok) {
       var copy = res.clone();
       e.waitUntil(caches.open(CACHE).then(function (c) { return c.put(req, copy); }));
